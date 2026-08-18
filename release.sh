@@ -1,40 +1,54 @@
 #!/bin/bash
 
-source ~/anaconda3/etc/profile.d/conda.sh
-conda activate base
-rm tests.log
-rm dist* -r
-rm -r .tox
-rm -r .pytest_cache
-rm -r build
-rm -R lcbuilder-reqs
-rm -R *egg-info
-conda remove -n lcbuilder-reqs --all -y
 set -e
-tox -r > tests.log
-tests_results=$(cat tests.log | grep "congratulations")
-if ! [[ -z ${tests_results} ]]; then
+
+run_tests=false
+git_tag=""
+for arg in "$@"; do
+  if [[ "${arg}" == "--tests" ]]; then
+    run_tests=true
+  elif [[ -z "${git_tag}" ]]; then
+    git_tag="${arg}"
+  else
+    echo "Unknown argument: ${arg}" >&2
+    exit 1
+  fi
+done
+if [[ -z "${git_tag}" ]]; then
+  echo "Usage: $0 VERSION [--tests]" >&2
+  exit 1
+fi
+
+CONDA_EXE="${CONDA_EXE:-$(command -v conda || true)}"
+if [[ -z "${CONDA_EXE}" ]]; then
+  echo "Could not find conda. Set CONDA_EXE before running this script." >&2
+  exit 1
+fi
+CONDA_BASE="$(${CONDA_EXE} info --base)"
+export CONDA_EXE
+export PATH="${CONDA_BASE}/condabin:${CONDA_BASE}/bin:${PATH}"
+
+rm -f tests.log
+rm -rf dist* .tox .pytest_cache build lcbuilder-reqs *egg-info
+conda env remove -n lcbuilder-reqs -y 2>/dev/null || true
+tests_results="skipped"
+if [[ "${run_tests}" == true ]]; then
+  python -m tox -r > tests.log
+  tests_results=$(grep "congratulations" tests.log || true)
+else
+  echo "Skipping tests (use --tests to run them)."
+fi
+if [[ "${run_tests}" != true || -n "${tests_results}" ]]; then
   echo "Building"
   set +e
-  rm dist* -r
-  rm -r .tox
-  rm -r .pytest_cache
-  rm -r build
-  rm -R lcbuilder-reqs
-  conda remove -n lcbuilder-reqs --all -y
+  rm -rf dist* .tox .pytest_cache build lcbuilder-reqs
+  conda env remove -n lcbuilder-reqs -y 2>/dev/null || true
   set -e
-  conda create -n lcbuilder-reqs python=3.11 -y
-  conda activate lcbuilder-reqs
-  python3 -m pip install pip -U
-  python3 -m pip install setuptools -U
-  python3 -m pip install Cython -U
-  python3 -m pip install extension-helpers -U
-  python3 -m pip install numpy==2.1.1
-  python3 -m pip install pybind11
-  python3 -m pip install .
-  python3 -m pip list --format=freeze > requirements.txt
-  conda deactivate
-  git_tag=$1
+  conda create --override-channels -c conda-forge -n lcbuilder-reqs python=3.11 -y
+  RELEASE_PYTHON="${CONDA_BASE}/envs/lcbuilder-reqs/bin/python"
+  "${RELEASE_PYTHON}" -m pip install pip setuptools Cython extension-helpers numpy==2.1.1 pybind11
+  "${RELEASE_PYTHON}" -m pip install .
+  "${RELEASE_PYTHON}" -m pip list --format=freeze > requirements.txt
   git pull
   sed -i '5s/.*/version = "'${git_tag}'"/' setup.py
   git add requirements.txt
@@ -43,14 +57,10 @@ if ! [[ -z ${tests_results} ]]; then
   git tag ${git_tag} -m "New release"
   git push && git push --tags
 else
-  echo "Failed tests"
+  echo "Tests failed; release aborted."
+  exit 1
 fi
 set +e
-rm -R lcbuilder-reqs
-rm dist* -r
-rm -r .tox
-rm -r .pytest_cache
-rm -r build
-rm -R *egg-info
-conda remove -n lcbuilder-reqs --all -y
+rm -rf lcbuilder-reqs dist* .tox .pytest_cache build *egg-info
+conda env remove -n lcbuilder-reqs -y 2>/dev/null || true
 set -e

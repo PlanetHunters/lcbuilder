@@ -40,7 +40,14 @@ class LcBuilder:
                                     MissionObjectInfo: MissionLightcurveBuilder()}
 
     def build(self, object_info: ObjectInfo, object_dir: str, caches_root_dir=os.path.expanduser('~') + "/",
-              cpus=multiprocessing.cpu_count() - 1):
+              cpus=multiprocessing.cpu_count() - 1, plots=True):
+        """Builds the light curve of the object.
+
+        :param plots: whether to draw and save the diagnostic plots (periodograms, autocorrelations, flux per segment,
+        RMS masks, oscillations). The light curve is the same either way; callers that build many curves and never
+        look at the plots (injection-recovery tools) save time and memory with False. The data files (lc.csv,
+        params_star.csv, ...) are written in both cases.
+        """
         if not os.path.exists(caches_root_dir):
             os.mkdir(caches_root_dir)
         lightkurve_cache_dir = caches_root_dir + LIGHTKURVE_CACHE_DIR
@@ -88,14 +95,18 @@ class LcBuilder:
         cadence_array = cadence_array[cadence_array > 0]
         lc_build.cadence = int(numpy.round(numpy.nanmedian(cadence_array)))
         lc = self.__clean_initial_flux(object_info, time_float, flux_float, flux_err_float, star_info,
-                                       lc_build.cadence, object_dir)
+                                       lc_build.cadence, object_dir, plots=plots)
         clean_time = lc.time.value
         flatten_flux = lc.flux.value
         clean_flux_err = lc.flux_err.value
-        periodogram = self.__plot_periodogram(lc, 0.05, 15, 10, sherlock_id,
-                                              object_dir + "/periodicity/Periodogram_Initial_" + str(sherlock_id) + ".png")
-        self.__plot_autocorrelation(lc, lc_build.cadence, sherlock_id,
-                                    object_dir + "/periodicity/Autocorrelation_Initial_" + str(sherlock_id) + ".png")
+        periodogram = None
+        if plots or (object_info.auto_detrend_enabled and object_info.auto_detrend_period is None):
+            periodogram = self.__periodogram(lc, 0.05, 15, 10)
+        if plots:
+            self.__plot_periodogram(periodogram,
+                                    object_dir + "/periodicity/Periodogram_Initial_" + str(sherlock_id) + ".png")
+            self.__plot_autocorrelation(lc, lc_build.cadence, sherlock_id,
+                                        object_dir + "/periodicity/Autocorrelation_Initial_" + str(sherlock_id) + ".png")
         original_time = clean_time
         original_flux = flatten_flux
         if object_info.auto_detrend_period is not None:
@@ -139,26 +150,31 @@ class LcBuilder:
                                                              object_info.oscillation_ws_scale,
                                                              object_info.oscillation_min_period,
                                                              object_info.oscillation_max_period,
-                                                             cpus=cpus, search_engine=object_info.search_engine)
+                                                             cpus=cpus, search_engine=object_info.search_engine,
+                                                             plots=plots)
         if lc_build.detrend_period is not None:
             logging.info('================================================')
             logging.info('AUTO-DETREND EXECUTION')
             logging.info('================================================')
             logging.info("Period = %.3f", lc_build.detrend_period)
-            lc.fold(lc_build.detrend_period).scatter()
-            plt.title("Phase-folded period: " + format(lc_build.detrend_period, ".2f") + " days")
-            plt.savefig(object_dir + "/Phase_detrend_period_" + str(sherlock_id) + "_" +
-                        format(lc_build.detrend_period, ".2f") + "_days.png", bbox_inches='tight')
-            plt.clf()
+            if plots:
+                lc.fold(lc_build.detrend_period).scatter()
+                plt.title("Phase-folded period: " + format(lc_build.detrend_period, ".2f") + " days")
+                plt.savefig(object_dir + "/Phase_detrend_period_" + str(sherlock_id) + "_" +
+                            format(lc_build.detrend_period, ".2f") + "_days.png", bbox_inches='tight')
+                plt.clf()
+                plt.close()
             flatten_flux, lc_trend = self.__detrend_by_period(object_info.auto_detrend_method, clean_time, flatten_flux,
                                                               lc_build.detrend_period * object_info.auto_detrend_ratio)
         lc = lightkurve.LightCurve(time=clean_time, flux=flatten_flux, flux_err=clean_flux_err)
         lc_build.lc = lc
-        self.__plot_periodogram(lc, 0.05, 15, 10, sherlock_id,
-                                object_dir + "/periodicity/Periodogram_Final_" + str(sherlock_id) + ".png")
-        self.__plot_autocorrelation(lc, lc_build.cadence, sherlock_id,
-                                    object_dir + "/periodicity/Autocorrelation_Final_" + str(sherlock_id) + ".png")
-        self.__plot_flux_diff(sherlock_id, object_dir, original_time, original_flux, lc_build.lc.time.value, lc_build.lc.flux.value)
+        if plots:
+            self.__plot_periodogram(self.__periodogram(lc, 0.05, 15, 10),
+                                    object_dir + "/periodicity/Periodogram_Final_" + str(sherlock_id) + ".png")
+            self.__plot_autocorrelation(lc, lc_build.cadence, sherlock_id,
+                                        object_dir + "/periodicity/Autocorrelation_Final_" + str(sherlock_id) + ".png")
+            self.__plot_flux_diff(sherlock_id, object_dir, original_time, original_flux, lc_build.lc.time.value,
+                                  lc_build.lc.flux.value)
         return lc_build
 
     def __plot_flux_diff(self, object_id, object_dir, original_time, original_flux, time, flux):
@@ -207,11 +223,12 @@ class LcBuilder:
         plt.clf()
         plt.close()
 
-    def __plot_periodogram(self, lc, min_period, max_period, oversample, object_id, filename):
+    def __periodogram(self, lc, min_period, max_period, oversample):
+        return lc.to_periodogram(minimum_period=min_period, maximum_period=max_period, oversample_factor=oversample)
+
+    def __plot_periodogram(self, periodogram, filename):
         if not os.path.exists(os.path.dirname(filename)):
            os.mkdir(os.path.dirname(filename))
-        periodogram = lc.to_periodogram(minimum_period=min_period, maximum_period=max_period,
-                                        oversample_factor=oversample)
         # power_norm = self.running_median(periodogram.power.value, 20)
         periodogram.plot(view='period', scale='log')
         plt.savefig(filename, bbox_inches='tight')
@@ -261,7 +278,7 @@ class LcBuilder:
     def __reduce_simple_oscillations(self, object_dir, object_id, time, flux, star_info, snr_threshold=4,
                                      amplitude_threshold=0.1, window_size_scale=60, oscillation_min_period=0.002,
                                      oscillation_max_period=0.2, cpus=multiprocessing.cpu_count() - 1,
-                                     search_engine='cpu'):
+                                     search_engine='cpu', plots=True):
         no_transits_time, no_transits_flux = self.__reduce_visible_transits(time, flux, star_info, cpus, search_engine)
         snr = 10
         number = 0
@@ -314,13 +331,15 @@ class LcBuilder:
                                                                          'amplitude': A, 'phase': p,
                                                                          'snr': snr, 'number': number}])],
                                                      ignore_index=True)
-                    self.__plot_pulsation_fit(sa_dir, object_id, time, flux, fit_flux, period, number)
+                    if plots:
+                        self.__plot_pulsation_fit(sa_dir, object_id, time, flux, fit_flux, period, number)
                     flux = flux_corr
                     no_transits_flux = no_transits_flux - fit_no_transit_flux + 1
                     lc = lightkurve.LightCurve(time=no_transits_time, flux=no_transits_flux)
                     periodogram = lc.to_periodogram(minimum_period=oscillation_min_period, maximum_period=2,
                                                     oversample_factor=1)
-                    self.__plot_pulsation_periodogram(sa_dir, object_id, periodogram, period, number)
+                    if plots:
+                        self.__plot_pulsation_periodogram(sa_dir, object_id, periodogram, period, number)
                     number = number + 1
         if len(pulsations_df) > 0:
             pulsations_df = pulsations_df.sort_values(['number'], ascending=[True])
@@ -514,7 +533,7 @@ class LcBuilder:
         star_df.to_csv(object_dir + "params_star.csv", index=False)
         return result_star_info
 
-    def __clean_initial_flux(self, object_info, time, flux, flux_err, star_info, cadence, object_dir):
+    def __clean_initial_flux(self, object_info, time, flux, flux_err, star_info, cadence, object_dir, plots=True):
         clean_time = time
         clean_flux = flux
         clean_flux_err = flux_err
@@ -587,15 +606,17 @@ class LcBuilder:
                     entire_bin_stds[rms_mask_value_index] = numpy.append(entire_bin_stds[rms_mask_value_index], bin_stds)
                     entire_rms_threshold_array[rms_mask_value_index] = numpy.append(entire_rms_threshold_array[rms_mask_value_index], rms_threshold_array)
                     previous_jump_index = jumpIndex
+                if plots:
+                    self.__plot_rms_mask(star_info.object_id, object_info.high_rms_bin_hours, rms_mask_values,
+                                         bin_centers_array, bin_stds_array, rms_threshold_array_array, high_std_masks,
+                                         time_partial, flux_partial,
+                                         'High_RMS_Mask_' + str(star_info.object_id) + '_time_' +
+                                         str(time_partial[1]) + '_' + str(time_partial[-1]), object_dir)
+            if plots:
                 self.__plot_rms_mask(star_info.object_id, object_info.high_rms_bin_hours, rms_mask_values,
-                                     bin_centers_array, bin_stds_array, rms_threshold_array_array, high_std_masks,
-                                     time_partial, flux_partial,
-                                     'High_RMS_Mask_' + str(star_info.object_id) + '_time_' +
-                                     str(time_partial[1]) + '_' + str(time_partial[-1]), object_dir)
-            self.__plot_rms_mask(star_info.object_id, object_info.high_rms_bin_hours, rms_mask_values,
-                                 entire_bin_centers, entire_bin_stds, entire_rms_threshold_array,
-                                 entire_high_rms_mask, clean_time, clean_flux,
-                                 'High_RMS_Mask_' + str(star_info.object_id), object_dir)
+                                     entire_bin_centers, entire_bin_stds, entire_rms_threshold_array,
+                                     entire_high_rms_mask, clean_time, clean_flux,
+                                     'High_RMS_Mask_' + str(star_info.object_id), object_dir)
             clean_time = clean_time[~entire_high_rms_mask[0]]
             clean_flux = clean_flux[~entire_high_rms_mask[0]]
             clean_flux_err = clean_flux_err[~entire_high_rms_mask[0]]
@@ -657,7 +678,7 @@ class LcBuilder:
         axs[0].legend(loc="upper right", fontsize=16)
         axs[0].tick_params(axis='both', which='major', labelsize=18)
         fig.savefig(plot_dir + filename + '.png')
-        fig.clf()
+        plt.close(fig)   # clf alone left the figure open: one per segment and build
 
     def __running_median(self, data, kernel):
         """Returns sliding median of width 'kernel' and same length as data """

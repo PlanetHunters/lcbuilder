@@ -61,6 +61,7 @@ class TestsLcBuilder(TestsLcBuilderAbstract):
         self.assertEqual(constants.TESS_SPOC_AUTHOR, LcBuilder().get_default_author("TIC 12345", 'long'))
 
     def test_short_cadence_kic(self):
+        self.skip_unless_vizier()
         lc_build = LcBuilder().build(MissionObjectInfo('all', "KIC 12557548",
                                                        author=[constants.KEPLER_AUTHOR], cadence=[60]), "./")
         self.assertEqual(lc_build.cadence, 59)
@@ -68,12 +69,14 @@ class TestsLcBuilder(TestsLcBuilderAbstract):
         self._test_kepler_star_params(lc_build.star_info)
 
     def test_long_cadence_missing_star_kic(self):
+        self.skip_unless_vizier()
         lc_build = LcBuilder().build(MissionObjectInfo('all', "KIC 12106934",
                                                        author=[constants.KEPLER_AUTHOR], cadence=[1800]), "./")
         self.assertEqual(lc_build.cadence, 1765)
         self.assertGreater(len(lc_build.lc), 0)
 
     def test_short_cadence_epic(self):
+        self.skip_unless_vizier()
         lc_build = LcBuilder().build(MissionObjectInfo('all', "EPIC 211945201",
                                                        author=[constants.K2_AUTHOR], cadence=[60]), "./")
         self.assertEqual(lc_build.cadence, 59)
@@ -109,6 +112,7 @@ class TestsLcBuilder(TestsLcBuilderAbstract):
                                                        author=[constants.SPOC_AUTHOR], cadence=[120]), "./")
         self.assertEqual(18107, len(lc_build.lc))
         self.assertEqual(19811, len(lc_build.lc_data))
+        self.skip_unless_vizier()
         lc_build = LcBuilder().build(MissionObjectInfo([13], "KIC 12557548",
                                                        author=[constants.KEPLER_AUTHOR], cadence=[60]), "./")
         self.assertEqual(127850, len(lc_build.lc))

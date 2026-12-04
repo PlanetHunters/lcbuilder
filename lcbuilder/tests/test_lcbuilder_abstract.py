@@ -3,7 +3,29 @@ import shutil
 import unittest
 
 
+_VIZIER_ANSWERS = None
+
+
+def vizier_answers():
+    """True when Vizier returns data for a known KIC star. Kepler and K2 targets read their star parameters from
+    Vizier, so a service that is down or answers nothing must skip those tests instead of failing the suite (and
+    blocking a release)."""
+    global _VIZIER_ANSWERS
+    if _VIZIER_ANSWERS is None:
+        try:
+            from astroquery.vizier import Vizier
+            result = Vizier(columns=["RAJ2000"]).query_constraints(KIC="12557548", catalog="V/133")
+            _VIZIER_ANSWERS = result is not None and len(result) > 0
+        except Exception:
+            _VIZIER_ANSWERS = False
+    return _VIZIER_ANSWERS
+
+
 class TestsLcBuilderAbstract(unittest.TestCase):
+    def skip_unless_vizier(self):
+        if not vizier_answers():
+            self.skipTest("Vizier returned no data, so the Kepler and K2 star parameters cannot be checked")
+
     def tearDown(self) -> None:
         super().tearDown()
         for file in os.listdir(os.path.dirname(__file__)):

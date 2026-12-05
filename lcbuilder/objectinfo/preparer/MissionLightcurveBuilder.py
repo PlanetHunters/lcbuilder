@@ -123,9 +123,29 @@ class MissionLightcurveBuilder(LightcurveBuilder):
             .prepare(object_info, author, cadence, sherlock_dir, caches_root_dir, keep_tpfs))
         return lc, lc_data, source, apertures, sectors, sectors_to_start_end_times
 
-    def build(self, object_info: MissionObjectInfo, sherlock_dir: str, caches_root_dir: str, keep_tpfs: bool = True):
+    @staticmethod
+    def author_matches_mission(author: str, mission_prefix: str) -> bool:
+        """
+        Whether an author can have data for the mission of the target. The Kepler author only has Kepler targets (KIC)
+        and the K2 ones only K2 targets (EPIC), so asking the archive for them with a TESS target (TIC) can only come
+        back empty, after a search of seconds.
+        """
+        if author == constants.KEPLER_AUTHOR:
+            return mission_prefix == constants.MISSION_ID_KEPLER
+        if author in (constants.K2_AUTHOR, constants.EVEREST_AUTHOR):
+            return mission_prefix == constants.MISSION_ID_KEPLER_2
+        return True
+
+    def build(self, object_info: MissionObjectInfo, sherlock_dir: str, caches_root_dir: str, keep_tpfs: bool = True,
+              log_available_data: bool = False):
+        """
+        :param log_available_data: whether to log the data that the archives have for the target, all the authors and
+        cadences. It is only information, and three searches of the whole archive (10 to 35 s), so it is off by default.
+        """
         star_info = self.get_star_info(object_info)
-        self.log_available_data(object_info)
+        if log_available_data:
+            self.log_available_data(object_info)
+        mission_prefix = MissionDataPreparer.parse_object_id(object_info.mission_id())[1]
         tpfs_dir = sherlock_dir + "/tpfs/"
         if not os.path.exists(tpfs_dir):
             os.mkdir(tpfs_dir)
@@ -136,6 +156,9 @@ class MissionLightcurveBuilder(LightcurveBuilder):
         apertures = {}
         sectors_to_start_end_times = {}
         for author in object_info.author:
+            if not self.author_matches_mission(author, mission_prefix):
+                logging.info(f"Skipping author {author}: it has no data for {object_info.mission_id()}")
+                continue
             for cadence in object_info.cadence:
                 try:
                     new_lc, new_lc_data, new_source, new_apertures, new_sectors, new_sectors_to_start_end_times = (

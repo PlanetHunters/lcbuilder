@@ -64,7 +64,11 @@ lcbuilder/
 
 1. User creates an `ObjectInfo` subclass instance.
 2. Calls `LcBuilder.build(object_info, output_dir)`.
-3. Data is fetched from MAST, preprocessed (outliers, detrending, oscillation reduction).
+3. Data is fetched from MAST, preprocessed (outliers, detrending, oscillation reduction). For every author of the object and
+   every cadence the archive is searched and the files downloaded; **authors that cannot have data of the mission are skipped**
+   (`Kepler` for a TIC or an EPIC; `K2` and `EVEREST` for a TIC or a KIC), because the search takes seconds and can only come back empty.
+   The listing of everything the archives hold for the target (all authors, cadences and sectors: three searches of the whole
+   archive, 10 to 35 s) is **only written to the log and is off by default**: `LcBuilder.build(..., log_available_data=True)`.
 4. Results saved to `output_dir` (`lc.csv`, `params_star.csv`, `apertures.yaml`, plots).
 5. `LcBuild` object is returned.
 
@@ -217,3 +221,13 @@ lc_build = LcBuilder().build(object_info, "./output/")
 - **Internet required**: For `MissionObjectInfo`, live MAST/TESS data downloads are needed unless cached.
 - **No CLI**: All interaction is via Python imports.
 - The `release.sh` script runs `tox -r > tests.log` and only proceeds to release if tests pass.
+
+## Documentation goes in the same pull request
+
+**Every pull request updates the documentation that its change touches, everywhere it is written, in that same pull request**:
+`README.md`, this file, the docstrings and the examples. Performance changes included: a default, a log line, a file or a
+limitation that changed (the listing of the available data went from always on to opt-in in 0.28.0, and this file said nothing
+until now). Search the documents for the old behaviour before you open the pull request (`grep -rn`), and put a `Docs` section in
+the description with what you updated or why nothing needed to be. When SHERLOCK shows or depends on the change, the pull request
+that bumps the pin there updates its documents. Numbers in documents say where they come from (target, machine, repetitions) and
+are ratios, not promises in seconds.

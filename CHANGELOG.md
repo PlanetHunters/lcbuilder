@@ -1,0 +1,30 @@
+# Changelog
+
+## Unreleased
+
+### Changed
+
+- The tests are organised in types (`unit`, `integration`, `e2e`, `smoke`, `regression`, `perf`) and conditions (`network`, `slow`), as
+  in SHERLOCK (`docs/TESTING.md`). The 13 tests that need MAST or Vizier are marked `network`: they are skipped, not failed, when the
+  service cannot be reached or answers an error, and they do not run in a pull request.
+- `tox` has the stages `py311-gha` (offline and not slow, no sockets: 36 tests in ~14 s), `py311-local` (the network tests) and
+  `py311-nightly` (the network tests, retried). `tox` runs `gha` and `local`, which is what `release.sh` ran before as one
+  stage. The tests run in parallel and the gate no longer stops at the first failure (`-x`) nor uses `--forked`.
+- The tests work in a temporary directory: they gave `build` the directory `./`, so `flux_diff/` and `periodicity/` appeared in the
+  repository.
+- `release.sh` builds the package and runs `tools/verify_package.sh` on it before it commits and tags.
+
+### Added
+
+- A CI that runs tests. The workflow ran `tox`, which provisioned `tox-conda`, failed with `Cannot locate the conda executable` and
+  still ended green without running a single test. It now runs `py311-gha` and a `package` job, and a nightly workflow runs the
+  network tests.
+- `tools/verify_package.sh`, `tools/verify_release.sh` and `tools/check_installed.py`: the built package (or the version published
+  on PyPI) installed in a clean environment, every module imported and a light curve built from a file.
+- Offline tests of `LcBuilder.build` on a light curve read from a file, and a smoke test that every module imports.
+- `docs/TESTING.md`, `docs/AGENTS_USER.md`, and the rule in `AGENTS.md` that every pull request updates the documents it touches.
+
+### Performance (0.28.0)
+
+- `build()` does not list everything the archives hold for the target unless asked (`log_available_data=True`; 10 to 35 s of the ~50 s
+  of a build, only written to the log) and skips the authors that cannot have data of the mission.

@@ -1,5 +1,6 @@
 import os
 import shutil
+import tempfile
 import unittest
 
 
@@ -22,17 +23,20 @@ def vizier_answers():
 
 
 class TestsLcBuilderAbstract(unittest.TestCase):
+    def setUp(self):
+        """Every test works in a directory of its own: build() writes lc.csv, params_star.csv and the plots into the directory
+        it is given, and the tests give it "./". The files used to land in the repository and tearDown looked for them by
+        the names of the files of the tests directory."""
+        super().setUp()
+        previous = os.getcwd()
+        self.workdir = tempfile.mkdtemp(prefix="lcbuilder-test-")
+        os.chdir(self.workdir)
+        self.addCleanup(shutil.rmtree, self.workdir, ignore_errors=True)
+        self.addCleanup(os.chdir, previous)
+
     def skip_unless_vizier(self):
         if not vizier_answers():
             self.skipTest("Vizier returned no data, so the Kepler and K2 star parameters cannot be checked")
-
-    def tearDown(self) -> None:
-        super().tearDown()
-        for file in os.listdir(os.path.dirname(__file__)):
-            if file.endswith('.png') or file.endswith('.csv') or file.endswith('yaml'):
-                os.remove(file)
-            elif os.path.isdir(file) and file != "resources":
-                shutil.rmtree(file, ignore_errors=True)
 
     def _get_test_resource_file(self, file_name):
         return os.path.dirname(__file__) + "/resources/" + file_name

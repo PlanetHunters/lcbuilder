@@ -1,5 +1,7 @@
 import os
 import unittest
+
+import pytest
 import numpy as np
 from lcbuilder.helper import LcbuilderHelper
 
@@ -60,6 +62,8 @@ class TestsLcBuilder(TestsLcBuilderAbstract):
         self.assertEqual(constants.TESS_SPOC_AUTHOR, LcBuilder().get_default_author("TIC 12345", 'long'))
         self.assertEqual(constants.TESS_SPOC_AUTHOR, LcBuilder().get_default_author("TIC 12345", 'long'))
 
+    @pytest.mark.network
+    @pytest.mark.e2e
     def test_short_cadence_kic(self):
         self.skip_unless_vizier()
         lc_build = LcBuilder().build(MissionObjectInfo('all', "KIC 12557548",
@@ -68,6 +72,8 @@ class TestsLcBuilder(TestsLcBuilderAbstract):
         self.assertGreater(len(lc_build.lc), 0)
         self._test_kepler_star_params(lc_build.star_info)
 
+    @pytest.mark.network
+    @pytest.mark.e2e
     def test_long_cadence_missing_star_kic(self):
         self.skip_unless_vizier()
         lc_build = LcBuilder().build(MissionObjectInfo('all', "KIC 12106934",
@@ -75,6 +81,8 @@ class TestsLcBuilder(TestsLcBuilderAbstract):
         self.assertEqual(lc_build.cadence, 1765)
         self.assertGreater(len(lc_build.lc), 0)
 
+    @pytest.mark.network
+    @pytest.mark.e2e
     def test_short_cadence_epic(self):
         self.skip_unless_vizier()
         lc_build = LcBuilder().build(MissionObjectInfo('all', "EPIC 211945201",
@@ -88,18 +96,23 @@ class TestsLcBuilder(TestsLcBuilderAbstract):
         self.assertGreater(len(lc_build.lc), 0)
         self._test_k2_star_params(lc_build.star_info)
 
+    @pytest.mark.network
+    @pytest.mark.e2e
     def test_long_cadence_other_author(self):
         lc_build = LcBuilder().build(MissionObjectInfo('all', "TIC 192833836", cadence=[600],
                                                        author=[constants.TESS_SPOC_AUTHOR]), "./")
         self.assertEqual(lc_build.cadence, 600)
         self.assertGreater(len(lc_build.lc), 0)
 
+    @pytest.mark.network
+    @pytest.mark.integration
     def test_input_with_id(self):
         directory = self._get_test_resource_file("input.csv")
         lc_build = LcBuilder().build(MissionInputObjectInfo("TIC 352315023", directory, initial_transit_mask=[{'P': 3, 'D': 60, 'T0': 50}]), "./")
         self.assertGreater(len(lc_build.lc), 0)
         self._test_tess_star_params(lc_build.star_info)
 
+    @pytest.mark.integration
     def test_input_without_id(self):
         directory = self._get_test_resource_file("input.csv")
         lc_build = LcBuilder().build(InputObjectInfo(directory), "./")
@@ -107,6 +120,8 @@ class TestsLcBuilder(TestsLcBuilderAbstract):
         self.assertTrue(lc_build.star_info.mass_assumed)
         self.assertTrue(lc_build.star_info.radius_assumed)
 
+    @pytest.mark.network
+    @pytest.mark.regression
     def test_build(self):
         lc_build = LcBuilder().build(MissionObjectInfo([13], "TIC 352315023",
                                                        author=[constants.SPOC_AUTHOR], cadence=[120]), "./")
@@ -130,6 +145,8 @@ class TestsLcBuilder(TestsLcBuilderAbstract):
         self.assertEqual(3324, len(lc_build.lc))
         self.assertEqual(3657, len(lc_build.lc_data))
 
+    @pytest.mark.network
+    @pytest.mark.e2e
     def test_binning(self):
         directory = os.path.dirname(__file__) + "/resources/input.csv"
         lc_build = LcBuilder().build(MissionInputObjectInfo("TIC 352315023", directory), "./")

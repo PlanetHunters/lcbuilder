@@ -1,4 +1,6 @@
 import unittest
+
+import pytest
 import numpy as np
 from lcbuilder.helper import LcbuilderHelper
 
@@ -9,6 +11,8 @@ from lcbuilder.tests.test_lcbuilder_abstract import TestsLcBuilderAbstract
 
 
 class TestsLcBuilderMask(TestsLcBuilderAbstract):
+    @pytest.mark.network
+    @pytest.mark.e2e
     def test_short_cadence_mask(self):
         lc_build_no_mask = LcBuilder().build(
             MissionObjectInfo('all', "TIC 352315023", author=[constants.SPOC_AUTHOR],
@@ -20,6 +24,8 @@ class TestsLcBuilderMask(TestsLcBuilderAbstract):
         self.assertGreater(len(lc_build_no_mask.lc), len(lc_build.lc))
         self._test_tess_star_params(lc_build.star_info)
 
+    @pytest.mark.network
+    @pytest.mark.e2e
     def test_short_cadence_high_rms_mask(self):
         sectors = [1, 4, 8, 11]
         lc_build_no_mask = LcBuilder().build(MissionObjectInfo(sectors, "TIC 261136679",
@@ -41,6 +47,8 @@ class TestsLcBuilderMask(TestsLcBuilderAbstract):
         self.assertNotEqual(len(lc_build_no_mask.lc), len(lc_build_mask.lc))
         self.assertTrue(len(lc_build_no_mask.lc) > len(lc_build_mask_low.lc))
 
+    @pytest.mark.network
+    @pytest.mark.e2e
     def test_short_cadence_truncate(self):
         lc_build = LcBuilder().build(MissionObjectInfo('all', "TIC 352315023",
                                                        author=[constants.SPOC_AUTHOR], cadence=[120], truncate_border=0.5,

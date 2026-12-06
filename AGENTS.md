@@ -2,6 +2,16 @@
 
 > Agent-facing guide for the `lcbuilder` project.
 
+## Read the `docs/` folder first
+
+The `docs/` folder says how the project is meant to be worked on. Before anything beyond a trivial edit, read what applies, and
+update it in the same change when you change what it describes:
+
+| When you... | Read |
+|---|---|
+| write, change, run or fix tests; decide where a check belongs; touch the CI, `tox.ini` or `release.sh` | `docs/TESTING.md`: the types of test, what runs at each stage of the life of a change (pull request, night, release, after the release), what a test may do |
+| use lcbuilder from your own code or from an agent | `docs/AGENTS_USER.md`, the guide that users copy as their `AGENTS.md` |
+
 ## Before Making Changes
 
 Always understand the user's question or command fully before writing any code. If there is any ambiguity or doubt about what to change, ask clarifying questions. Only make edits when the action is clear and unambiguous. Do not assume intent — confirm it.
@@ -137,39 +147,48 @@ pip install -e .
 
 ## Build & Test
 
-### Run Tests (tox — primary method)
+The scheme is the one of SHERLOCK (`docs/TESTING.md` here and there): every test has a **type** (`unit` by default, `integration`,
+`e2e`, `smoke`, `regression`, `perf`) and may have **conditions** (`network`, `slow`), and the stages of the life of a change pick
+them with `-m`. A test that needs MAST is marked `network`: it is skipped, not failed, when the service cannot be reached or answers
+an error (`conftest.py`, `lcbuilder/tests/service_errors.py`), and it never runs in a pull request.
+
+### Run Tests (tox)
 
 ```bash
-# All tests (unit + regression)
-tox
-
-# Unit tests only (fast, no external API calls)
-tox -e unit
-
-# Regression tests (live data downloads)
-tox -e regression
+tox -e py311-gha        # what the CI runs on every pull request: offline and not slow (~10 s), no sockets allowed
+tox -e py311-local      # what the release adds: the tests that need MAST or Vizier (minutes)
+tox -e py311-nightly    # the network tests, retried twice (what the night runs)
+tox                     # gha and local: what release.sh runs
+bash tools/verify_package.sh   # build the wheel, install it in a clean environment, import every module, build a light curve from a file
 ```
 
 ### Run Tests (pytest directly)
 
 ```bash
-# All tests
-pytest --forked -n 1 -v -x lcbuilder/tests/
-
-# Unit tests only
-pytest --forked -n 1 -v -x -m unit lcbuilder/tests/
-
-# Regression/network tests
-pytest --forked -n 1 -v -x -m "regression or network" lcbuilder/tests/
+pytest -n 4 --dist loadfile --disable-socket --allow-unix-socket -m "not network and not slow" lcbuilder/tests   # the pull request gate
+pytest -m "network" lcbuilder/tests                                                                              # the online tests
+pytest lcbuilder/tests/test_helper.py -x                                                                         # while developing: stop at the first
 ```
+
+`-x` is for the loop of one developer, never for a gate: a gate reports everything that fails. A CI that ends in 10 seconds is not
+running tests: read the number of tests of a run, not its colour (this one used to provision `tox-conda`, fail to find conda and
+end green without running a single test).
 
 ### Test Markers
 
 | Marker | Meaning |
 |--------|---------|
-| `unit` | Fast tests with no external dependencies (run in CI) |
-| `regression` | Tests hitting live APIs and downloading astronomical data |
-| `network` | Tests requiring live internet access |
+| `unit` | the default (`conftest.py` adds it): one function or class with its inputs made by the test |
+| `integration` | several modules together on small data (`LcBuilder.build` on a light curve read from a file) |
+| `e2e` | `build` run to the end on a real target (MAST) |
+| `smoke` | what the installed package promises: every module imports |
+| `regression` | a validated result that must not change without a decision |
+| `perf` | time and scaling: never assert seconds, compare with an alternative measured in the same process |
+| `network` | needs MAST or Vizier; skipped when it cannot be reached |
+| `slow` | about a minute or more |
+
+The tests work in a temporary directory (`TestsLcBuilderAbstract.setUp`): `build` writes `lc.csv`, `params_star.csv` and plots into the
+directory it is given, and the tests used to give it `./`, which left `flux_diff/` and `periodicity/` in the repository.
 
 ## Execution Recipes
 
@@ -220,12 +239,16 @@ lc_build = LcBuilder().build(object_info, "./output/")
 - **Cache directories**: `.lightkurve-cache/` and `.eleanor/` are created under `~/` by default.
 - **Internet required**: For `MissionObjectInfo`, live MAST/TESS data downloads are needed unless cached.
 - **No CLI**: All interaction is via Python imports.
-- The `release.sh` script runs `tox -r > tests.log` and only proceeds to release if tests pass.
+- The `release.sh` script runs `tox -r > tests.log` (the `gha` and the `local` stage) and only proceeds if every test passes; then it
+  builds the package and runs `tools/verify_package.sh` on it before it commits and tags. After the release, `tools/verify_release.sh VERSION`
+  installs the published version from PyPI in a clean environment and checks it.
+- MAST and Vizier can be down or throttled: that is a skip of a `network` test, not a failure of the change. The tests of Kepler and K2
+  stars read their parameters from Vizier and skip themselves when it answers nothing (`skip_unless_vizier`).
 
 ## Documentation goes in the same pull request
 
 **Every pull request updates the documentation that its change touches, everywhere it is written, in that same pull request**:
-`README.md`, this file, the docstrings and the examples. Performance changes included: a default, a log line, a file or a
+`README.md`, this file, `docs/TESTING.md`, `docs/AGENTS_USER.md`, `CHANGELOG.md` (under *Unreleased*), the docstrings and the examples. Performance changes included: a default, a log line, a file or a
 limitation that changed (the listing of the available data went from always on to opt-in in 0.28.0, and this file said nothing
 until now). Search the documents for the old behaviour before you open the pull request (`grep -rn`), and put a `Docs` section in
 the description with what you updated or why nothing needed to be. When SHERLOCK shows or depends on the change, the pull request

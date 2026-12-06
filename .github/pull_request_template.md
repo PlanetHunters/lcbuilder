@@ -8,9 +8,10 @@
 the same pull request" in AGENTS.md. List what you updated, or write "Docs: not needed, because ..." -->
 
 - [ ] README.md
-
 - [ ] AGENTS.md
+- [ ] docs/TESTING.md (tests, CI, release)
+- [ ] docs/AGENTS_USER.md (how to use the library)
 - [ ] CHANGELOG.md (Unreleased)
-- [ ] docstrings and examples
-- [ ] the documents of SHERLOCK, if it consumes the change (the pull request that bumps the pin there)
+- [ ] docstrings
+- [ ] the documents of SHERLOCK and watson, if they consume the change (the pull request that bumps the pin there)
 - [ ] Not needed, because:

@@ -48,6 +48,10 @@ if [[ "${run_tests}" != true || -n "${tests_results}" ]]; then
   RELEASE_PYTHON="${CONDA_BASE}/envs/lcbuilder-reqs/bin/python"
   "${RELEASE_PYTHON}" -m pip install pip setuptools Cython extension-helpers numpy==2.1.1 pybind11
   "${RELEASE_PYTHON}" -m pip install .
+  # what the tests of the source tree cannot see: the built package, installed in a clean environment (tools/check_installed.py)
+  if [[ -f tools/verify_package.sh ]]; then
+    bash tools/verify_package.sh "${RELEASE_PYTHON}"
+  fi
   "${RELEASE_PYTHON}" -m pip list --format=freeze > requirements.txt
   git pull
   sed -i '5s/.*/version = "'${git_tag}'"/' setup.py

@@ -18,10 +18,7 @@ jobs:
         py:
           - "3.11"
         toxenv:
-          - "py311"
-#        exclude:
-#          - py: "3.10"
-#            toxenv: "py39"
+          - "py311-gha"
     steps:
       - name: Setup python for test ${{ matrix.py }}
         uses: actions/setup-python@v5
@@ -35,4 +32,17 @@ jobs:
       - name: Run test suite
         run: tox -vv -e "${{ matrix.toxenv }}"
         env:
-          PYTEST_ADDOPTS: "-vv --durations=10"
+          PYTEST_ADDOPTS: "-vv"
+
+  package:
+    name: the built package installs and runs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build, install in a clean environment and check
+        run: bash tools/verify_package.sh python

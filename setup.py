@@ -2,7 +2,7 @@ import setuptools
 
 with open("README.md", "r") as fh:
     long_description = fh.read()
-version = "0.27.2"
+version = "0.28.0"
 setuptools.setup(
     name="lcbuilder", # Replace with your own username
     version=version,

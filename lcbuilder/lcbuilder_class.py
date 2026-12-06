@@ -40,8 +40,11 @@ class LcBuilder:
                                     MissionObjectInfo: MissionLightcurveBuilder()}
 
     def build(self, object_info: ObjectInfo, object_dir: str, caches_root_dir=os.path.expanduser('~') + "/",
-              cpus=multiprocessing.cpu_count() - 1, plots=True):
+              cpus=multiprocessing.cpu_count() - 1, plots=True, log_available_data=False):
         """Builds the light curve of the object.
+
+        :param log_available_data: whether to log everything the archives have for a mission target (all authors and
+        cadences). It is only information and costs three archive searches, 10 to 35 s, so it is off by default.
 
         :param plots: whether to draw and save the diagnostic plots (periodograms, autocorrelations, flux per segment,
         RMS masks, oscillations). The light curve is the same either way; callers that build many curves and never
@@ -53,7 +56,12 @@ class LcBuilder:
         lightkurve_cache_dir = caches_root_dir + LIGHTKURVE_CACHE_DIR
         if not os.path.exists(lightkurve_cache_dir):
             os.mkdir(lightkurve_cache_dir)
-        lc_build = self.lightcurve_builders[type(object_info)].build(object_info, object_dir, caches_root_dir)
+        lightcurve_builder = self.lightcurve_builders[type(object_info)]
+        if isinstance(lightcurve_builder, MissionLightcurveBuilder):
+            lc_build = lightcurve_builder.build(object_info, object_dir, caches_root_dir,
+                                                log_available_data=log_available_data)
+        else:
+            lc_build = lightcurve_builder.build(object_info, object_dir, caches_root_dir)
         if lc_build.tpf_apertures is not None:
             with open(object_dir + "/apertures.yaml", 'w') as f:
                 apertures = {"sectors": lc_build.tpf_apertures}

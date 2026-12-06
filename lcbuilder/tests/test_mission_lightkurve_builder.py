@@ -70,3 +70,53 @@ class TestMissionLightcurveBuilder(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class TestSkippedSearches(unittest.TestCase):
+    """The archives are only asked for what can come back with data."""
+
+    def test_kepler_and_k2_authors_have_no_data_for_tess_targets(self):
+        matches = MissionLightcurveBuilder.author_matches_mission
+        self.assertTrue(matches("SPOC", "TIC"))
+        self.assertTrue(matches("TESS-SPOC", "TIC"))
+        self.assertTrue(matches("QLP", "TIC"))
+        self.assertFalse(matches("Kepler", "TIC"))
+        self.assertFalse(matches("K2", "TIC"))
+        self.assertFalse(matches("EVEREST", "TIC"))
+
+    def test_kepler_and_k2_authors_keep_their_own_targets(self):
+        matches = MissionLightcurveBuilder.author_matches_mission
+        self.assertTrue(matches("Kepler", "KIC"))
+        self.assertTrue(matches("K2", "EPIC"))
+        self.assertTrue(matches("EVEREST", "EPIC"))
+        self.assertFalse(matches("Kepler", "EPIC"))
+        # an author that the rule does not know is never skipped
+        self.assertTrue(matches("SPOC", "KIC"))
+        self.assertTrue(matches("SPOC", "EPIC"))
+
+    def _build_with_mocks(self, authors, **kwargs):
+        from unittest import mock
+        from lcbuilder.objectinfo.MissionObjectInfo import MissionObjectInfo
+        builder = MissionLightcurveBuilder()
+        asked = []
+
+        def get_data(author, cadence, *args, **kw):
+            asked.append(author)
+            from lcbuilder.objectinfo.ObjectProcessingError import ObjectProcessingError
+            raise ObjectProcessingError("no data in this test")
+        object_info = MissionObjectInfo([2], "TIC 1", author=authors, cadence=[120])
+        with mock.patch.object(builder, "get_star_info", return_value=None), \
+                mock.patch.object(builder, "log_available_data") as log_available_data, \
+                mock.patch.object(builder, "get_data", side_effect=get_data), \
+                mock.patch("os.path.exists", return_value=True):
+            builder.build(object_info, "/tmp/unused", "/tmp/unused", **kwargs)
+        return asked, log_available_data
+
+    def test_a_tess_target_is_not_searched_with_the_kepler_author(self):
+        asked, _ = self._build_with_mocks(["SPOC", "TESS-SPOC", "Kepler"])
+        self.assertEqual(asked, ["SPOC", "TESS-SPOC"])
+
+    def test_the_listing_of_everything_available_is_off_unless_asked(self):
+        _, log_available_data = self._build_with_mocks(["SPOC"])
+        log_available_data.assert_not_called()
+        _, log_available_data = self._build_with_mocks(["SPOC"], log_available_data=True)
+        log_available_data.assert_called_once()

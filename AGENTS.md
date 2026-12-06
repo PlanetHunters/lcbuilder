@@ -66,7 +66,7 @@ lcbuilder/
 2. Calls `LcBuilder.build(object_info, output_dir)`.
 3. Data is fetched from MAST, preprocessed (outliers, detrending, oscillation reduction). For every author of the object and
    every cadence the archive is searched and the files downloaded; **authors that cannot have data of the mission are skipped**
-   (`Kepler` for a TIC, `K2` and `EVEREST` for a TIC or a KIC), because the search takes seconds and can only come back empty.
+   (`Kepler` for a TIC or an EPIC; `K2` and `EVEREST` for a TIC or a KIC), because the search takes seconds and can only come back empty.
    The listing of everything the archives hold for the target (all authors, cadences and sectors: three searches of the whole
    archive, 10 to 35 s) is **only written to the log and is off by default**: `LcBuilder.build(..., log_available_data=True)`.
 4. Results saved to `output_dir` (`lc.csv`, `params_star.csv`, `apertures.yaml`, plots).

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- `LcbuilderHelper.correct_epoch` moved Kepler and K2 epochs given in BJD to the TESS time (BJD - 2457000) instead of BKJD
+  (BJD - 2454833), 2167 d off. SHERLOCK uses it to mask the KOIs and K2 objects of interest (`INITIAL_OIS_MASK`), which
+  were masked at the wrong phase; WATSON uses it for the epoch of its Kepler and K2 vetting. Epochs already in the mission
+  time are unchanged, as before, and `correct_epoch` is now the inverse of `normalize_mission_epoch` (tested for the three
+  missions).
+
 ### Changed
 
 - The tests are organised in types (`unit`, `integration`, `e2e`, `smoke`, `regression`, `perf`) and conditions (`network`, `slow`), as

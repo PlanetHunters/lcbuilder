@@ -70,11 +70,16 @@ class LcbuilderHelper:
 
     @staticmethod
     def correct_epoch(mission, epoch):
+        """
+        The epoch in the time of the mission light curves: BTJD (BJD - 2457000) for TESS and BKJD (BJD - 2454833) for
+        Kepler and K2. An epoch that is already in the mission time (not above the origin) is returned unchanged, so it
+        is the inverse of :meth:`normalize_mission_epoch`.
+        """
         result = epoch
         if mission == constants.MISSION_TESS and epoch - constants.TBJD > 0:
             result = epoch - constants.TBJD
         elif (mission == constants.MISSION_K2 or mission == constants.MISSION_KEPLER) and epoch - constants.KBJD > 0:
-            result = epoch - constants.TBJD
+            result = epoch - constants.KBJD
         return result
 
     @staticmethod

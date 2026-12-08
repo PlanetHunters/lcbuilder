@@ -45,7 +45,7 @@ k2plr==0.2.9
 keyring==25.7.0
 kiwisolver==1.5.1
 lazy-importer==0.1.0
-lcbuilder==0.28.0
+lcbuilder==0.28.1
 lightkurve==2.5.0
 llvmlite==0.44.0
 MarkupSafe==3.0.4
@@ -53,7 +53,7 @@ matplotlib==3.10.1
 memoization==0.4.0
 more-itertools==11.2.1
 multidict==7.2.1
-narwhals==2.30.0
+narwhals==2.31.0
 numba==0.61.2
 numpy==2.1.1
 oktopus==0.1.2

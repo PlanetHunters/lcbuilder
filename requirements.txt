@@ -26,7 +26,7 @@ Cython==3.0.6
 everest-pipeline==2.0.12
 extension-helpers==1.5.0
 fbpca==1.0
-foldedleastsquares==1.1.14
+foldedleastsquares==1.1.15
 fonttools==4.69.1
 frozenlist==1.8.0
 fsspec==2026.9.0

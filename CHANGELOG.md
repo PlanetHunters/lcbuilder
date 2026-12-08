@@ -12,6 +12,8 @@
 
 ### Changed
 
+- `foldedleastsquares` 1.1.15: the same results, with the work after the period search (final epoch fit, pink noise, data
+  cleaning) much faster.
 - The tests are organised in types (`unit`, `integration`, `e2e`, `smoke`, `regression`, `perf`) and conditions (`network`, `slow`), as
   in SHERLOCK (`docs/TESTING.md`). The 13 tests that need MAST or Vizier are marked `network`: they are skipped, not failed, when the
   service cannot be reached or answers an error, and they do not run in a pull request.

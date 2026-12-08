@@ -77,3 +77,21 @@ class TestsHarmonics(TestsLcBuilderAbstract):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestsMissionEpochs(unittest.TestCase):
+    def test_correct_epoch_moves_bjd_to_the_time_of_each_mission(self):
+        self.assertAlmostEqual(1355.25, LcbuilderHelper.correct_epoch(constants.MISSION_TESS, 2458355.25), 6)
+        # Kepler and K2 light curves are in BKJD (BJD - 2454833), not in BTJD
+        self.assertAlmostEqual(120.5, LcbuilderHelper.correct_epoch(constants.MISSION_KEPLER, 2454953.5), 6)
+        self.assertAlmostEqual(2140.0, LcbuilderHelper.correct_epoch(constants.MISSION_K2, 2456973.0), 6)
+
+    def test_correct_epoch_leaves_an_epoch_already_in_mission_time(self):
+        self.assertEqual(1355.25, LcbuilderHelper.correct_epoch(constants.MISSION_TESS, 1355.25))
+        self.assertEqual(120.5, LcbuilderHelper.correct_epoch(constants.MISSION_KEPLER, 120.5))
+
+    def test_correct_epoch_is_the_inverse_of_normalize_mission_epoch(self):
+        for mission, epoch in ((constants.MISSION_TESS, 1355.25), (constants.MISSION_KEPLER, 120.5),
+                               (constants.MISSION_K2, 2140.0)):
+            bjd = LcbuilderHelper.normalize_mission_epoch(mission, epoch)
+            self.assertAlmostEqual(epoch, LcbuilderHelper.correct_epoch(mission, bjd), 6)

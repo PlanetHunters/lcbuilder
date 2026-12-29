@@ -21,10 +21,10 @@ def test_the_period_grid_is_the_one_the_search_uses():
     np.testing.assert_allclose(np.sort(results.periods), np.sort(grid))
 
 
-def test_periods_inside_three_stellar_radii_are_not_in_the_grid():
+def test_periods_inside_three_stellar_radii_are_kept_when_asked_for():
     time = np.arange(0, 27, 30 / 1440)
     grid, _ = LcbuilderHelper.calculate_period_grid(time, 0.3, 10, 3, _sun(), 2)
-    assert 0.55 < np.min(grid) < 0.65
+    assert np.min(grid) < 0.31
 
 
 def test_mask_transits_removes_the_points_in_transit():

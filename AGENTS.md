@@ -142,7 +142,7 @@ pip install -e .
 | `matplotlib==3.10.1` | Plotting |
 | `photutils==2.2.0` | Photometry utilities |
 | `wotan==2.1.6` | Detrending |
-| `transitleastsquares==2.4.1` | Transit search (used by helper) |
+| `transitleastsquares==2.5.1` | Transit search (used by helper) |
 | `Cython==3.0.6`, `pybind11==2.11.1` | Compiled extensions |
 
 ## Build & Test

@@ -17,7 +17,7 @@ class MissionObjectInfo(ObjectInfo):
                  oscillation_snr_threshold=4, oscillation_amplitude_threshold=0.1, oscillation_ws_scale=60,
                  oscillation_min_period=0.002, oscillation_max_period=0.001, binning=0,
                  truncate_border=0, lower_outliers_sigma: float = None, quality_flag='default',
-                 initial_trim: float = None, initial_trim_sectors: Optional[int] = None, search_engine='cpu'):
+                 initial_trim: float = None, initial_trim_sectors: Optional[int] = None):
         """
         @param sectors: an array of integers specifying which sectors will be analysed for the object
         @param mission_id: the mission identifier. TIC ##### for TESS, KIC ##### for Kepler and EPIC ##### for K2.
@@ -48,7 +48,6 @@ class MissionObjectInfo(ObjectInfo):
         @param float lower_outliers_sigma: sigma used to cut lower outliers.
         @param float initial_trim: allowed measurements in days before trimming
         @param int initial_trim_sectors: allowed sectors to be retrieved (if there are more, the first ones are kept)
-        @param search_engine: cpu|gpu|gpu_approximate to select the device and mode of search
         """
         super().__init__(initial_mask, initial_transit_mask, star_info, apertures,
                          outliers_sigma, high_rms_enabled, high_rms_threshold, high_rms_bin_hours, smooth_enabled,
@@ -56,7 +55,7 @@ class MissionObjectInfo(ObjectInfo):
                          prepare_algorithm, reduce_simple_oscillations, oscillation_snr_threshold,
                          oscillation_amplitude_threshold, oscillation_ws_scale, oscillation_min_period,
                          oscillation_max_period, binning, truncate_border, lower_outliers_sigma=lower_outliers_sigma,
-                         initial_trim=initial_trim, search_engine=search_engine)
+                         initial_trim=initial_trim)
         self.id = mission_id
         self.ra = ra
         self.dec = dec

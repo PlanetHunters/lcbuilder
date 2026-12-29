@@ -2,7 +2,7 @@ import setuptools
 
 with open("README.md", "r") as fh:
     long_description = fh.read()
-version = "0.28.2"
+version = "1.0.0"
 setuptools.setup(
     name="lcbuilder", # Replace with your own username
     version=version,
@@ -30,10 +30,10 @@ setuptools.setup(
                         "pybind11==2.11.1",
                         "requests==2.32.3",
                         "tess-point==0.9.2",
-                        "foldedleastsquares==1.1.15",
+                        "transitleastsquares==2.4.1",
                         'typing_extensions==4.13.2', #For astropy version
                         'uncertainties==3.2.2',
                         'urllib3==2.4.0',
-                        "wotan==1.9",
+                        "wotan==2.1.6",
     ]
 )

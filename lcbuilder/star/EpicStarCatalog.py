@@ -1,6 +1,6 @@
 from astroquery.vizier import Vizier
 from lcbuilder.star.StarCatalog import StarCatalog
-import foldedleastsquares as tls
+import transitleastsquares as tls
 import logging
 
 

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Breaking (1.0.0)
+
+- The transit search is now `transitleastsquares` 2.4.1, the upstream package, instead of the `foldedleastsquares` fork.
+  Code that imports `foldedleastsquares` through lcbuilder's dependencies has to import `transitleastsquares`.
+- The `search_engine` argument of `ObjectInfo`, its subclasses and `LcBuilder` is gone: there is no GPU search.
+- Periods shorter than the period at 3 stellar radii are not searched, whatever minimum is asked for (about 0.6 d for a
+  Sun-like star, 1.5 d for 2 solar radii). It applies to `calculate_period_grid` and to the masking of obvious transits,
+  which used to start at 0.3 d.
+- Stellar parameters come from the catalog query of `transitleastsquares`, which reads the TIC columns by name.
+- `wotan` 2.1.6 (was 1.9). Biweight and cosine trends differ by less than 1 ppm in the median (up to some tens of ppm in
+  single points). Its Gaussian process only clips outliers when asked to, so it is now called with `robust=True`; without
+  it the trend follows the transits.
+
 ### Fixed
 
 - `LcbuilderHelper.correct_epoch` moved Kepler and K2 epochs given in BJD to the TESS time (BJD - 2457000) instead of BKJD

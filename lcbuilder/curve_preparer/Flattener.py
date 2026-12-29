@@ -16,7 +16,7 @@ class Flattener:
         return flatten_lc, trend, bin_centers_i, bin_means_i, flatten_input.wl
 
     def flatten_gp(self, flatten_input):
-        flatten_lc, trend = wotan.flatten(flatten_input.time, flatten_input.flux, method="gp", kernel='matern',
+        flatten_lc, trend = wotan.flatten(flatten_input.time, flatten_input.flux, method="gp", kernel='matern', robust=True,
                                                kernel_size=flatten_input.wl, return_trend=True, break_tolerance=0.5)
         flatten_lc = sigma_clip(flatten_lc, sigma_lower=20, sigma_upper=3)
         bin_centers_i, bin_means_i, bin_width_i, bin_edges_i, bin_stds_i = \

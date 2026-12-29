@@ -3,7 +3,7 @@ from astropy.coordinates import SkyCoord
 import astropy.units as u
 from lcbuilder.star.StarCatalog import StarCatalog
 from astroquery.mast import Catalogs
-import foldedleastsquares as tls
+import transitleastsquares as tls
 
 
 class TicStarCatalog(StarCatalog):

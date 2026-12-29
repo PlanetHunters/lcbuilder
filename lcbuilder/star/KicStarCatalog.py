@@ -4,7 +4,7 @@ from astroquery.mast import Catalogs
 from lcbuilder.star.TicStarCatalog import TicStarCatalog
 import astropy.units as u
 from astroquery.vizier import Vizier
-import foldedleastsquares as tls
+import transitleastsquares as tls
 
 
 class KicStarCatalog(TicStarCatalog):

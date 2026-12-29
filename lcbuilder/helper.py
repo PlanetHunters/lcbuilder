@@ -1,10 +1,9 @@
 from math import floor, ceil
 
-import foldedleastsquares
+import transitleastsquares
 import logging
 import numpy as np
 import wotan
-from foldedleastsquares import DefaultTransitTemplateGenerator
 from lcbuilder import constants
 from scipy import stats
 from lightkurve import TessLightCurve
@@ -40,7 +39,7 @@ class LcbuilderHelper:
 
     @staticmethod
     def mask_transits(time, flux, period, duration, epoch, flux_err=None):
-        mask = foldedleastsquares.transit_mask(time, period, duration, epoch)
+        mask = transitleastsquares.transit_mask(time, period, duration, epoch)
         time = time[~mask]
         flux = flux[~mask]
         if flux_err is not None:
@@ -139,9 +138,10 @@ class LcbuilderHelper:
             if len(time_chunk) > 0:
                 time_span_all_sectors = time_span_all_sectors + (time_chunk[-1] - time_chunk[0])
             previous_jump_index = jumpIndex
-        return DefaultTransitTemplateGenerator() \
-                   .period_grid(star_info.radius, star_info.mass, time_span_curve, min_period,
-                                max_period, oversampling, transits_min_count, time_span_curve), oversampling
+        return transitleastsquares.period_grid(R_star=star_info.radius, M_star=star_info.mass, time_span=time_span_curve,
+                                               period_min=min_period, period_max=max_period,
+                                               oversampling_factor=oversampling,
+                                               n_transits_min=transits_min_count), oversampling
 
     @staticmethod
     def truncate_borders(time, flux, flux_err, min_gap_size=0.5, truncate_border=0):

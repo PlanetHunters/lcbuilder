@@ -4,7 +4,7 @@
 
 ### Breaking (1.0.0)
 
-- The transit search is now `transitleastsquares` 2.5.1, the upstream package, instead of the `foldedleastsquares` fork.
+- The transit search is now `transitleastsquares` 2.5.2, the upstream package, instead of the `foldedleastsquares` fork.
   Code that imports `foldedleastsquares` through lcbuilder's dependencies has to import `transitleastsquares`.
 - The `search_engine` argument of `ObjectInfo`, its subclasses and `LcBuilder` is gone: there is no GPU search.
 - Stellar parameters come from the catalog query of `transitleastsquares`, which reads the TIC columns by name.

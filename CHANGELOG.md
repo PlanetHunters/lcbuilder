@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- `LcbuilderHelper.mask_transits_dict` (used by SHERLOCK for `INITIAL_OIS_MASK`) replaced all the flux errors by NaN.
+- The automatic detrending took almost any curve, pure noise included, as periodic: it compared the position of the
+  highest periodogram peak with 0.0008 instead of its amplitude. Now the amplitude of the peak has to exceed 0.0008
+  (800 ppm) and its Lomb-Scargle false alarm probability has to be below 0.001.
+
 ### Breaking (1.0.0)
 
 - The transit search is now `transitleastsquares` 2.5.2, the upstream package, instead of the `foldedleastsquares` fork.

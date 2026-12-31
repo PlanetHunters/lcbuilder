@@ -8,6 +8,7 @@ import numpy
 import pandas
 import yaml
 import multiprocessing
+from astropy.timeseries import LombScargle
 
 from lcbuilder.constants import LIGHTKURVE_CACHE_DIR
 from scipy import stats
@@ -33,6 +34,8 @@ class LcBuilder:
     COORDS_REGEX = "^(-{0,1}[0-9.]+)_(-{0,1}[0-9.]+)$"
     DEFAULT_CADENCES_FOR_MISSION = {constants.MISSION_KEPLER: 60, constants.MISSION_K2: 60,
                                     constants.MISSION_TESS: 120}
+    AUTO_DETREND_MIN_AMPLITUDE = 0.0008
+    AUTO_DETREND_MAX_FALSE_ALARM_PROBABILITY = 0.001
 
     def __init__(self) -> None:
         self.lightcurve_builders = {InputObjectInfo: MissionInputLightcurveBuilder(),
@@ -270,160 +273,27 @@ class LcBuilder:
         return clean_flux
 
     def __calculate_max_significant_period(self, lc, periodogram):
-        # max_accepted_period = (lc.time[len(lc.time) - 1] - lc.time[0]) / 4
-        max_accepted_period = numpy.float64(10)
-        # TODO related to https://github.com/franpoz/SHERLOCK/issues/29 check whether this fits better
-        max_power_index = numpy.argmax(periodogram.power)
-        period = periodogram.period[max_power_index]
-        if max_power_index > 0.0008:
-            period = period.value
+        """
+        The period of the highest peak of the periodogram, or None when the curve shows no relevant periodicity: the
+        amplitude of the peak has to be larger than AUTO_DETREND_MIN_AMPLITUDE (relative flux) and the peak has to be
+        unlikely to come from white noise. The amplitude alone is not enough for noisy stars, where the noise peaks
+        exceed it.
+        """
+        max_power_index = numpy.nanargmax(periodogram.power.value)
+        amplitude = periodogram.power[max_power_index].value
+        period = periodogram.period[max_power_index].value
+        finite = numpy.isfinite(lc.flux.value)
+        lomb_scargle = LombScargle(lc.time.value[finite], lc.flux.value[finite])
+        frequency = 1 / period
+        false_alarm_probability = lomb_scargle.false_alarm_probability(
+            lomb_scargle.power(frequency), maximum_frequency=1 / periodogram.period.value.min())
+        if amplitude > self.AUTO_DETREND_MIN_AMPLITUDE and \
+                false_alarm_probability < self.AUTO_DETREND_MAX_FALSE_ALARM_PROBABILITY:
             logging.info("Auto-Detrend found the strong period: " + str(period) + ".")
         else:
             logging.info("Auto-Detrend did not find relevant periods.")
             period = None
         return period
-
-    def __reduce_simple_oscillations(self, object_dir, object_id, time, flux, star_info, snr_threshold=4,
-                                     amplitude_threshold=0.1, window_size_scale=60, oscillation_min_period=0.002,
-                                     oscillation_max_period=0.2, cpus=multiprocessing.cpu_count() - 1, plots=True):
-        no_transits_time, no_transits_flux = self.__reduce_visible_transits(time, flux, star_info, cpus)
-        snr = 10
-        number = 0
-        pulsations_df = pandas.DataFrame(columns=['period_s', 'frequency_microHz', 'amplitude', 'phase', 'snr',
-                                                  'number'])
-        lc = lightkurve.LightCurve(time=no_transits_time, flux=no_transits_flux)
-        periodogram = lc.to_periodogram(minimum_period=oscillation_min_period, maximum_period=oscillation_max_period,
-                                        oversample_factor=1)
-        remove_signal = snr > snr_threshold
-        sa_dir = object_dir + "sa/"
-        while remove_signal:
-            window_size = 1 / (window_size_scale * 10e-6) / 3600 / 24
-            max_power_index = numpy.nanargmax(periodogram.power.value)
-            period = periodogram.period[max_power_index].value
-            frequency = 1 / period
-            omega = frequency * 2. * numpy.pi
-            indexes_around = numpy.argwhere((periodogram.period.value > period - window_size / 2) &
-                                            (periodogram.period.value < period + window_size / 2))
-            median_power_around = numpy.nanmedian(periodogram.power[indexes_around].value)
-            snr = periodogram.power[max_power_index].value / median_power_around
-            remove_signal = snr > snr_threshold
-            if remove_signal:
-                if not os.path.exists(sa_dir):
-                    os.mkdir(sa_dir)
-                guess_amp = numpy.std(no_transits_flux) * 2. ** 0.5
-                guess = numpy.array([guess_amp, 0.])
-
-                def sinfunc(t, a, p):
-                    return a * numpy.sin(omega * t + p) + 1
-
-                popt, pcov = scipy.optimize.curve_fit(sinfunc, no_transits_time, no_transits_flux, p0=guess)
-                perr = numpy.sqrt(numpy.diag(pcov))
-                A_err, p_err = perr
-                A, p = popt
-                fitfunc = lambda t: A * numpy.sin(omega * t + p) + 1
-                fit_flux = fitfunc(time)
-                fit_no_transit_flux = fitfunc(no_transits_time)
-                flux_corr = flux - fit_flux + 1
-                A = numpy.sqrt(A ** 2)
-                remove_signal = self.__is_simple_oscillation_good_enough(snr, snr_threshold, A, A_err,
-                                                                         p, p_err, numpy.std(flux),
-                                                                         numpy.std(flux_corr), amplitude_threshold)
-                if remove_signal:
-                    logging.info(
-                        "Reducing pulsation with period %sd, flux amplitude of %s, phase at %s and snr %s",
-                        period, A, p, snr)
-                    pulsations_df = pandas.concat([pulsations_df,
-                                                      pandas.DataFrame([{'period_s': period * 24 * 3600,
-                                                                         'frequency_microHz': frequency / 24 / 3600 * 1000000,
-                                                                         'amplitude': A, 'phase': p,
-                                                                         'snr': snr, 'number': number}])],
-                                                     ignore_index=True)
-                    if plots:
-                        self.__plot_pulsation_fit(sa_dir, object_id, time, flux, fit_flux, period, number)
-                    flux = flux_corr
-                    no_transits_flux = no_transits_flux - fit_no_transit_flux + 1
-                    lc = lightkurve.LightCurve(time=no_transits_time, flux=no_transits_flux)
-                    periodogram = lc.to_periodogram(minimum_period=oscillation_min_period, maximum_period=2,
-                                                    oversample_factor=1)
-                    if plots:
-                        self.__plot_pulsation_periodogram(sa_dir, object_id, periodogram, period, number)
-                    number = number + 1
-        if len(pulsations_df) > 0:
-            pulsations_df = pulsations_df.sort_values(['number'], ascending=[True])
-            pulsations_df.to_csv(sa_dir + "signals.csv", index=False)
-        return flux
-
-    def __reduce_visible_transits(self, time, flux, star_info, cpus):
-        min_sde = 13
-        sde = min_sde + 1
-        logging.info("Searching for obvious transits to mask them before reducing the stellar pulsations")
-        while sde > min_sde:
-            model = tls.transitleastsquares(time, flux)
-            transit_period_min = 0.3
-            transit_period_max = 2
-            power_args = {"period_min": transit_period_min,
-                          "period_max": transit_period_max, "n_transits_min": 2, "show_progress_bar": False,
-                          "duration_grid_step": 1.15,
-                          "use_threads": cpus, "oversampling_factor": 1}
-            if star_info.ld_coefficients is not None:
-                power_args["u"] = star_info.ld_coefficients
-            power_args["R_star"] = star_info.radius
-            power_args["R_star_min"] = star_info.radius_min
-            power_args["R_star_max"] = star_info.radius_max
-            power_args["M_star"] = star_info.mass
-            power_args["M_star_min"] = star_info.mass_min
-            power_args["M_star_max"] = star_info.mass_max
-            results = model.power(**power_args)
-            sde = results.SDE
-            if sde > min_sde:
-                logging.info("Masking transit at period %.2f d, T0 %.2f and duration %.2f m.", results.period,
-                             results.T0,
-                             results.duration * 60 * 24)
-                in_transit = tls.transit_mask(time, results.period,
-                                              results.duration if results.duration > 0.01 else 0.01, results.T0)
-                time = time[~in_transit]
-                flux = flux[~in_transit]
-        return time, flux
-
-    def __is_simple_oscillation_good_enough(self, snr, snr_threshold, A, A_err, p, p_err, flux_std, flux_corr_std,
-                                            amplitude_threshold):
-        return snr > snr_threshold and (A_err == numpy.inf or (A_err / A < 0.2)) and \
-               (p_err == numpy.inf or (p_err < 0.2)) and A / flux_std > amplitude_threshold and \
-               flux_corr_std < flux_std
-
-    def __plot_pulsation_fit(self, sa_dir, object_id, time, flux, fit_flux, period, number):
-        folded_time = tls.core.fold(time, period, time[0])
-        fig, axs = plt.subplots(1, 1, figsize=(8, 4), constrained_layout=True)
-        axs.set_ylabel("Flux norm.")
-        axs.set_xlabel("Time (d)")
-        title = "stellar activity P=" + str(float(f'{period:.2g}')) + "d"
-        if object_id is not None:
-            title = f'{object_id} {title}'
-        axs.set_xlabel("Phase", fontsize=25)
-        axs.set_ylabel("Flux norm.", fontsize=25)
-        axs.tick_params(axis='both', which='major', labelsize=25)
-        axs.tick_params(axis='both', which='minor', labelsize=25)
-        axs.scatter(folded_time, flux, 2, color="blue", alpha=0.3)
-        axs.scatter(folded_time, fit_flux, 2, color="orange", alpha=1)
-        signal_dir = sa_dir + "/" + str(number)
-        if not os.path.exists(signal_dir):
-            os.mkdir(signal_dir)
-        plt.savefig(signal_dir + "/folded_curve.png", bbox_inches='tight')
-        plt.clf()
-        plt.close()
-
-    def __plot_pulsation_periodogram(self, sa_dir, object_id, periodogram, period, number):
-        signal_dir = sa_dir + "/" + str(number)
-        if not os.path.exists(signal_dir):
-            os.mkdir(signal_dir)
-        periodogram.plot(view='period', scale='log')
-        title = "Lightcurve periodogram without signal at P=" + str(round(period, 6)) + "d"
-        if object_id is not None:
-            title = f'{object_id} {title}'
-        plt.title(title)
-        plt.savefig(signal_dir + "/Periodogram.png", bbox_inches='tight')
-        plt.clf()
-        plt.close()
 
     def __detrend_by_period(self, method, time, flux, period_window):
         if method == 'gp':
